@@ -215,10 +215,155 @@ void example_run(){
     }
 }
 
+void sebastians_start(){
+    // registers varibles
+    shift_register_t register_A = {0, PD7, &DDRD, &PORTD, true};
+    shift_register_t register_B = {0, PD6, &DDRD, &PORTD, true};
+    shift_register_t register_C = {0, PD5, &DDRD, &PORTD, true};
+    shift_register_t register_buffer = {0, PD4, &DDRD, &PORTD, true};
+    shift_register_t keypad_and_rgb  = {0, PC5, &DDRC, &PORTC, false};
+    shift_register_t *yellow_overflow = &keypad_and_rgb;
+    
+    // init
+    millis_init();
+    spi_init();
+
+    shift_register_init(&register_A);
+    shift_register_init(&register_B);
+    shift_register_init(&register_C);
+    shift_register_init(&register_buffer);
+    shift_register_init(&keypad_and_rgb);
+
+    keypad_init(&keypad_and_rgb);
+    
+    // init indiviual led
+    init_led(yellow_overflow);
+    gpio_pin_output(&REGISTER_A_LED_DDR, REGISTER_A_LED_PIN);
+    gpio_pin_output(&REGISTER_B_LED_DDR, REGISTER_B_LED_PIN);
+
+    //button init
+    button_init();
+    button_t buttons;
+    reset_buttons(&buttons);
+
+    bool register_A_selected = true;
+    uint8_t register_A_value = 0;
+    uint8_t register_B_value = 0;
+    uint8_t register_C_value = 0;
+    uint8_t register_buffer_value = 0;
+
+    // how to keep track on what the user enter in the buffer?
+    char keypad_buffer[3] = {'\0','\0','\0'};
+    uint8_t keypad_buffer_index = 0;
+    bool update_keypad_buffer = false;
+
+    while (true)
+    {
+        char key;
+
+        key = keypad_get_key_debounced();
+        if (key!=0){
+
+            if('0'<= key && key <= '9'){
+                // how do we know if this is 12 or 188 or 912
+                update_keypad_buffer = false;
+
+                switch (keypad_buffer_index)
+                {
+                case 0:
+                    update_keypad_buffer = true;
+                    break;
+                case 1:
+                    update_keypad_buffer = true;
+                    break;                    
+                case 2:
+                    if(keypad_buffer[0] == '1'){
+                        update_keypad_buffer = true;
+                    }
+
+                    else if(keypad_buffer[0] == '2'){
+                        if(keypad_buffer[1] < '5'){
+                            update_keypad_buffer = true;
+                        }
+
+                        else if((keypad_buffer[1] = '5') && (key < '6')){
+                            update_keypad_buffer = true;
+                        }
+                    }
+                    break;
+                
+                default:
+                    break;
+                }
+
+                if(update_keypad_buffer){
+                    keypad_buffer[keypad_buffer_index] = key;
+                    keypad_buffer_index++;
+                }
+                uint8_t keypad_value = 0;
+                uint8_t multiplicity = 1;
+                for(int i = keypad_buffer_index; i != 0; i--){
+                    keypad_value += ((uint8_t)keypad_buffer[i-1] - 48)*multiplicity;
+                    multiplicity *= 10;
+                }
+
+                register_buffer_value = keypad_value;
+                shift_register_write(&register_buffer, register_buffer_value);
+            }
+
+            if(key == 'A'){
+                register_A_selected = true;
+                gpio_pin_high(&REGISTER_A_LED_PORT, REGISTER_A_LED_PIN);
+                gpio_pin_low(&REGISTER_B_LED_PORT, REGISTER_B_LED_PIN);                
+
+            }
+
+            if(key == 'B'){
+                register_A_selected = false;
+                gpio_pin_low(&REGISTER_A_LED_PORT, REGISTER_A_LED_PIN);
+                gpio_pin_high(&REGISTER_B_LED_PORT, REGISTER_B_LED_PIN);    
+            }
+
+            if(key == 'C'){
+                yellow_led_off();
+                register_C_value = register_A_value + register_B_value; 
+                if (register_C_value < register_A_value && register_C_value < register_B_value){
+                    yellow_led_on();
+                }
+
+                shift_register_write(&register_C, register_C_value);
+            }
+
+            if(key == 'D'){
+                keypad_buffer[0] = '\0';
+                keypad_buffer[1] = '\0';
+                keypad_buffer[2] = '\0';
+                keypad_buffer_index = 0;
+                register_buffer_value = 0;
+                shift_register_write(&register_buffer, 0);
+            }
+
+            if(key == 'F'){
+                if(register_A_selected){
+                    register_A_value = register_buffer_value;
+                    shift_register_write(&register_A, register_A_value);
+                }
+                else{
+                    register_B_value = register_buffer_value;
+                    shift_register_write(&register_B, register_B_value);
+                }
+            }
+        }
+    }
+    
+
+}
+
 void app_run(void)
 {   
     // remove example function when implementing real program
-    example_run();
+    // example_run();
+    sebastians_start();
 
     // TODO, make program here!
 }
