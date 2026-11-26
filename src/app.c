@@ -14,6 +14,103 @@
 
 #define TOGGLE_TIME_MS 1000
 
+void sebastian(){
+        // registers varibles
+    shift_register_t register_A = {0, PD7, &DDRD, &PORTD, true};
+    shift_register_t register_B = {0, PD6, &DDRD, &PORTD, true};
+    shift_register_t register_C = {0, PD5, &DDRD, &PORTD, true};
+    shift_register_t register_buffer = {0, PD4, &DDRD, &PORTD, true};
+    shift_register_t keypad_and_rgb  = {0, PC5, &DDRC, &PORTC, false};
+    shift_register_t *yellow_overflow = &keypad_and_rgb;
+    
+    // init
+    millis_init();
+    spi_init();
+
+    shift_register_init(&register_A);
+    shift_register_init(&register_B);
+    shift_register_init(&register_C);
+    shift_register_init(&register_buffer);
+    shift_register_init(&keypad_and_rgb);
+
+    keypad_init(&keypad_and_rgb);
+    
+    // init indiviual led
+    init_led(yellow_overflow);
+    gpio_pin_output(&REGISTER_A_LED_DDR, REGISTER_A_LED_PIN);
+    gpio_pin_output(&REGISTER_B_LED_DDR, REGISTER_B_LED_PIN);
+
+
+    millis_t last_toggle_time = millis_get();
+    bool led_toggle_on = true;
+    yellow_led_on();
+    gpio_pin_high(&REGISTER_A_LED_PORT, REGISTER_A_LED_PIN);
+    gpio_pin_high(&REGISTER_B_LED_PORT, REGISTER_B_LED_PIN);
+
+    //button init
+    button_init();
+    button_t buttons;
+    reset_buttons(&buttons); 
+
+    // variabler att hålla koll på saker:
+    char buffer_keypad[3] = {0,0,0};
+    uint8_t buffer_keypad_index = 0;
+    uint8_t register_A_value = 0; 
+    uint8_t register_B_value = 0; 
+    uint8_t register_C_value = 0;
+    uint8_t register_Buffer_value = 0;
+    bool update_keypad_buffer = false;
+
+    while (1)
+    {   
+        char key;
+        key = keypad_get_key_debounced();
+        if(key != '\0'){
+            if('0'<= key && key <= '9'){
+                update_keypad_buffer = false;
+
+                if(buffer_keypad_index < 2){
+                    update_keypad_buffer = true;
+                }
+                else if(buffer_keypad_index == 2){
+                    if(buffer_keypad[0] == '1'){
+                        update_keypad_buffer = true;
+                    }
+                    else if(buffer_keypad[0] == '2'){
+                        if(buffer_keypad[1] < '5'){
+                            update_keypad_buffer = true;
+                        }
+                        else if(buffer_keypad[1] == '5' && key < '6'){
+                            update_keypad_buffer = true;
+                        }
+                    }
+                }
+
+                if(update_keypad_buffer){
+                    buffer_keypad[buffer_keypad_index ] = key;
+                    buffer_keypad_index++;
+
+                    // update buffer
+                    if(buffer_keypad_index == 1){
+                        register_Buffer_value = (buffer_keypad[0] - 48);
+                    }
+                    else if(buffer_keypad_index == 2){
+                        register_Buffer_value = (buffer_keypad[0] - 48)*10 + (buffer_keypad[1] - 48);
+                    }
+                    else if(buffer_keypad_index == 3){
+                        register_Buffer_value = (buffer_keypad[0] - 48)*100 + (buffer_keypad[1] - 48)*10 + (buffer_keypad[2] - 48);
+                    }
+                    shift_register_write(&register_buffer, register_Buffer_value);
+                }
+            }
+            if(key == 'D'){
+                buffer_keypad_index = 0;
+                register_Buffer_value = 0;
+                shift_register_write(&register_buffer, register_Buffer_value);
+        }
+        }
+    }
+}
 void example_run(){
 
     // registers varibles
@@ -218,7 +315,8 @@ void example_run(){
 void app_run(void)
 {   
     // remove example function when implementing real program
-    example_run();
+    // example_run();
+    sebastian();
 
     // TODO, make program here!
 }
